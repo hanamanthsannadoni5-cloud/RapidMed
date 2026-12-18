@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f8f7f4">
+    <meta name="description" content="RapidMed Emergency helps patients send an SOS request to an approved responder. Prototype only.">
+    <title>RapidMed Emergency</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="styles.css">
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="RapidMed Emergency home">
+          <span class="brand-mark" aria-hidden="true"><span></span></span>
+          <span>rapidmed<span class="brand-light"> emergency</span></span>
+        </a>
+        <a class="call-link" href="tel:112"><span aria-hidden="true">↗</span> Call 112</a>
+      </header>
+
+      <main>
+        <section class="intro">
+          <div class="eyebrow"><span class="live-dot"></span> COMMUNITY RESPONSE, WHEN EVERY MINUTE COUNTS</div>
+          <h1>Help is closer<br>when we <span>show up.</span></h1>
+          <p>Send a request to an approved local responder. If this is a life-threatening emergency, call your local emergency number now.</p>
+        </section>
+
+        <div class="safety-note" role="note">
+          <span class="note-icon" aria-hidden="true">!</span>
+          <div><strong>Prototype, not emergency dispatch.</strong> Requests are only visible to responders who have this page open. <a href="#limitations">Know the limitations</a></div>
+        </div>
+
+        <nav class="view-switch" aria-label="Choose a view" role="tablist">
+          <button class="view-tab is-active" id="patient-tab" type="button" role="tab" aria-selected="true" aria-controls="patient-panel" data-view="patient">
+            <span class="tab-icon" aria-hidden="true">＋</span> I need help
+          </button>
+          <button class="view-tab" id="responder-tab" type="button" role="tab" aria-selected="false" aria-controls="responder-panel" data-view="responder">
+            <span class="tab-icon responder-icon" aria-hidden="true">⌖</span> I'm a responder
+          </button>
+        </nav>
+
+        <section class="view-panel" id="patient-panel" role="tabpanel" aria-labelledby="patient-tab">
+          <div class="panel-heading">
+            <div>
+              <span class="step-label">PATIENT REQUEST</span>
+              <h2>Tell us what’s happening</h2>
+              <p>Share only what a responder needs to help you.</p>
+            </div>
+            <span class="secure-mark" title="Protected by Firestore security rules" aria-label="Protected by Firestore security rules">◇</span>
+          </div>
+
+          <div class="setup-message" id="setup-message" role="status" hidden>
+            <strong>Firebase setup needed</strong>
+            <span>Add your Firebase Web app configuration to <code>config.js</code> and follow the setup steps in README.md.</span>
+          </div>
+
+          <form id="sos-form">
+            <label class="field-label" for="category">What kind of help do you need?</label>
+            <div class="select-wrap">
+              <select id="category" name="category" required>
+                <option value="Medical emergency">Medical emergency</option>
+                <option value="Medicine needed">Medicine needed</option>
+                <option value="First aid">First aid</option>
+                <option value="Other">Other assistance</option>
+              </select>
+              <span aria-hidden="true">⌄</span>
+            </div>
+
+            <label class="field-label details-label" for="details">Details <span class="optional">OPTIONAL</span></label>
+            <textarea id="details" name="details" rows="4" maxlength="1000" placeholder="Medicine name, symptoms, or anything else that could help…"></textarea>
+            <div class="field-foot"><span>Keep personal information to a minimum.</span><span id="char-count">0 / 1000</span></div>
+
+            <div class="location-box">
+              <div class="location-icon" aria-hidden="true">⌖</div>
+              <div class="location-copy">
+                <strong>Share your location</strong>
+                <span id="location-status">Optional. Your location is only included with your consent.</span>
+              </div>
+              <button class="button button-outline button-small" id="location-button" type="button">Add location</button>
+            </div>
+            <label class="consent-row" for="location-consent">
+              <input id="location-consent" type="checkbox">
+              <span>I consent to storing my current location with this request.</span>
+            </label>
+
+            <div class="form-error" id="form-error" role="alert" hidden></div>
+            <button class="button button-primary send-button" id="send-button" type="submit">
+              <span class="button-plus" aria-hidden="true">＋</span> Send an SOS request <span class="button-arrow" aria-hidden="true">→</span>
+            </button>
+            <p class="form-footnote"><span aria-hidden="true">◉</span> You’ll review and confirm before anything is sent.</p>
+          </form>
+
+          <section class="requests-section" aria-labelledby="requests-heading">
+            <div class="section-divider"></div>
+            <div class="list-heading">
+              <div><span class="step-label">YOUR ACTIVITY</span><h3 id="requests-heading">Recent requests</h3></div>
+              <span class="live-label"><span class="live-dot"></span> LIVE</span>
+            </div>
+            <div id="patient-requests" class="request-list">
+              <p class="empty-state">Your requests will appear here after you send one.</p>
+            </div>
+          </section>
+        </section>
+
+        <section class="view-panel" id="responder-panel" role="tabpanel" aria-labelledby="responder-tab" hidden>
+          <div class="panel-heading">
+            <div>
+              <span class="step-label">RESPONDER DASHBOARD</span>
+              <h2>Be there when it matters</h2>
+              <p>Responder access is approved by a project administrator.</p>
+            </div>
+            <span class="secure-mark" title="Approved access required" aria-label="Approved access required">◇</span>
+          </div>
+
+          <div class="responder-identity">
+            <div class="identity-copy"><span class="step-label">YOUR ANONYMOUS ID</span><code id="responder-uid">Connecting…</code></div>
+            <button class="button button-outline button-small" id="copy-uid" type="button" disabled>Copy ID</button>
+          </div>
+          <div id="responder-status" class="responder-status" role="status">Connecting to Firebase…</div>
+          <div class="notification-row">
+            <div><strong>Browser notifications</strong><span>Alerts appear only while this page stays open.</span></div>
+            <button class="button button-outline button-small" id="enable-notifications" type="button" disabled>Enable</button>
+          </div>
+
+          <div class="section-divider"></div>
+          <div class="list-heading">
+            <div><span class="step-label">INCOMING</span><h3>Requests needing help</h3></div>
+            <span class="live-label"><span class="live-dot"></span> LIVE</span>
+          </div>
+          <div id="responder-requests" class="request-list">
+            <p class="empty-state">Approved responders will see new requests here.</p>
+          </div>
+        </section>
+
+        <section class="limitations" id="limitations">
+          <div class="limitations-icon" aria-hidden="true">i</div>
+          <div><strong>A note on safety</strong><p>RapidMed is a demonstration and does not contact emergency services, hospitals, or pharmacies. Do not rely on it for urgent care. <a href="README.md#prototype-limitations-and-production-checklist">Read the full limitations</a>.</p></div>
+        </section>
+      </main>
+
+      <footer><span>© 2026 RapidMed Emergency</span><span>Made for people, by people.</span></footer>
+    </div>
+
+    <dialog id="confirm-dialog" class="confirm-dialog" aria-labelledby="confirm-title">
+      <form method="dialog" class="dialog-inner">
+        <span class="step-label">PLEASE CONFIRM</span>
+        <h2 id="confirm-title">Send this SOS request?</h2>
+        <p id="confirm-summary"></p>
+        <p class="dialog-warning">This prototype does not contact emergency services. Call your local emergency number if you need urgent help.</p>
+        <div class="dialog-actions">
+          <button class="button button-outline" value="cancel">Go back</button>
+          <button class="button button-danger" id="confirm-send" value="default">Confirm SOS</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>

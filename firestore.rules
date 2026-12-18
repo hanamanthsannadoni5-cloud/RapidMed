@@ -1,0 +1,90 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function anonymousUser() {
+      return signedIn() && request.auth.token.firebase.sign_in_provider == 'anonymous';
+    }
+
+    function isVerifiedResponder() {
+      return anonymousUser()
+        && exists(/databases/$(database)/documents/responders/$(request.auth.uid))
+        && get(/databases/$(database)/documents/responders/$(request.auth.uid)).data.verified == true;
+    }
+
+    function validLocation(location) {
+      return location == null || (
+        location is map
+        && location.keys().hasOnly(['latitude', 'longitude', 'accuracy'])
+        && location.keys().hasAll(['latitude', 'longitude', 'accuracy'])
+        && location.latitude is number
+        && location.latitude >= -90
+        && location.latitude <= 90
+        && location.longitude is number
+        && location.longitude >= -180
+        && location.longitude <= 180
+        && location.accuracy is number
+        && location.accuracy >= 0
+      );
+    }
+
+    match /responders/{uid} {
+      allow read: if anonymousUser() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    match /requests/{requestId} {
+      allow create: if anonymousUser()
+        && request.resource.data.keys().hasOnly([
+          'patientUid', 'category', 'details', 'location', 'status', 'createdAt'
+        ])
+        && request.resource.data.patientUid == request.auth.uid
+        && request.resource.data.category in [
+          'Medical emergency', 'Medicine needed', 'First aid', 'Other'
+        ]
+        && request.resource.data.details is string
+        && request.resource.data.details.size() <= 1000
+        && validLocation(request.resource.data.location)
+        && request.resource.data.status == 'open'
+        && request.resource.data.createdAt == request.time;
+
+      allow read: if anonymousUser()
+        && (resource.data.patientUid == request.auth.uid || isVerifiedResponder());
+
+      allow update: if anonymousUser() && (
+        (
+          resource.data.patientUid == request.auth.uid
+          && resource.data.status in ['open', 'accepted']
+          && request.resource.data.status == 'cancelled'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+          && request.resource.data.updatedAt == request.time
+        )
+        || (
+          isVerifiedResponder()
+          && resource.data.status == 'open'
+          && request.resource.data.status == 'accepted'
+          && request.resource.data.acceptedBy == request.auth.uid
+          && request.resource.data.acceptedAt == request.time
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'acceptedBy', 'acceptedAt', 'updatedAt'])
+        )
+        || (
+          isVerifiedResponder()
+          && resource.data.status == 'accepted'
+          && resource.data.acceptedBy == request.auth.uid
+          && request.resource.data.status == 'completed'
+          && request.resource.data.completedAt == request.time
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'completedAt', 'updatedAt'])
+        )
+      );
+
+      allow delete: if false;
+    }
+  }
+}
